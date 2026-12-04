@@ -16,7 +16,7 @@ test('search calls the official mwebsearch endpoint and normalizes pages', async
     assert.equal(u.searchParams.get('count'), '3')
     assert.ok(/^[0-9a-f-]{36}$/.test(u.searchParams.get('sid')))
     assert.equal(init.headers.authorization, 'Bearer fake-search-token')
-    assert.equal(init.headers['service-version'], '2.6.1')
+    assert.equal(init.headers['service-version'], '2.6.0')
     assert.equal(init.redirect, 'error')
     return Response.json({ errno: 0, items: [
       { title: '<b>One</b>', url: 'https://example.com/1', summary_ai: 'AI <i>summary</i>', summary: 'old', time: '2026-01-01' },
@@ -91,5 +91,21 @@ test('daily check-in: unregistered account is ineligible, never a raw server mes
   globalThis.fetch = async url => String(url).endsWith('/status')
     ? Response.json({ success: true, data: [] })
     : Response.json({ success: false, code: 'C999999', message: 'x' })
-  assert.deepEqual(await dailyCheckin('t'), { outcome: 'failed' })
+  assert.deepEqual(await dailyCheckin('t'), { outcome: 'failed', message: '签到接口返回 C999999' })
+})
+
+test('daily check-in: a claimed reward object reports credit and streak', async () => {
+  const { dailyCheckin } = await import('../lib/mobileclaw.mjs')
+  globalThis.fetch = async url => String(url).endsWith('/status')
+    ? Response.json({ success: true, data: [{ activityCode: '1003', claimStatus: 'UNCLAIMED' }] })
+    : Response.json({ success: true, data: { activityName: '每日打卡礼', receivedTokenAmount: 1000000, consecutiveDays: 1 } })
+  assert.deepEqual(await dailyCheckin('t'), { outcome: 'claimed', credit: 1000000, streak: 1, message: '每日打卡礼' })
+})
+
+test('daily check-in: an already-claimed day is done, not failed', async () => {
+  const { dailyCheckin } = await import('../lib/mobileclaw.mjs')
+  globalThis.fetch = async url => String(url).endsWith('/status')
+    ? Response.json({ success: true, data: [{ activityCode: '1003', claimStatus: 'UNCLAIMED' }] })
+    : Response.json({ success: false, code: 400002 })
+  assert.deepEqual(await dailyCheckin('t'), { outcome: 'done' })
 })

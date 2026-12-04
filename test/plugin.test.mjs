@@ -124,7 +124,7 @@ test('gateway forwards cancellation, correct auth and unchanged SSE stream', asy
     assert.equal(init.signal, controller.signal)
     assert.equal(init.headers.get('authorization'), 'Bearer test-access')
     assert.equal(init.headers.get('ai-provider'), 'test-provider')
-    assert.equal(init.headers.get('service-version'), '2.6.1')
+    assert.equal(init.headers.get('service-version'), '2.6.0')
     assert.equal(init.redirect, 'error')
     return new Response(stream, { headers: { 'content-type': 'text/event-stream' } })
   }
