@@ -119,13 +119,6 @@ export default async function MobileClawPlugin({ client }) {
       async loader(getAuth) {
         const signedIn = await getAuth()
         if (!signedIn) return {}
-        const tag = res => {
-          if (!renewed) return res
-          const h = new Headers(res.headers)
-          h.set('X-Magpie-Sign-In', 'renewed')
-          return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h })
-        }
-        let renewed = false
         let headersByModel
         const headersFor = async auth => {
           headersByModel ??= modelHeaderMap(auth).catch(() => new Map())
@@ -158,16 +151,19 @@ export default async function MobileClawPlugin({ client }) {
               if (auth.refresh && (!request || init.body !== undefined)) {
                 await res.body?.cancel()
                 res = await send(await renew(auth, init.signal))
-                renewed = res.ok
+                // This request renewed the sign-in; a later one that did not must not say so.
+                if (res.ok) {
+                  const h = new Headers(res.headers)
+                  h.set('X-Magpie-Sign-In', 'renewed')
+                  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h })
+                }
               }
             }
-            return tag(res)
+            return res
           },
         }
       },
-      async checkin(getAuth, provider) {
-        // Only the personal workspace has these welfare activities.
-        if (provider?.id && provider.id !== PROVIDER) return { outcome: 'failed' }
+      async checkin(getAuth) {
         const auth = await current(getAuth)
         return dailyCheckin(auth.access || auth.key, AbortSignal.timeout(20000))
       },
