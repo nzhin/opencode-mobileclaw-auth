@@ -72,6 +72,16 @@ test('daily check-in: claims once and reports credit and streak', async () => {
 
 test('daily check-in: unregistered account is ineligible, never a raw server message', async () => {
   const { dailyCheckin } = await import('../lib/mobileclaw.mjs')
+  // a status call that already says why: ineligible, without claiming
+  let calls = 0
+  globalThis.fetch = async () => {
+    calls++
+    return Response.json({ success: false, code: 'C404003', message: 'server echo for user 138****0000' })
+  }
+  const refused = await dailyCheckin('t')
+  assert.equal(refused.outcome, 'ineligible')
+  assert.equal(refused.message.includes('138'), false)
+  assert.equal(calls, 1)
   globalThis.fetch = async url => String(url).endsWith('/status')
     ? Response.json({ success: true, data: [] })
     : Response.json({ success: false, code: 'C404003', message: 'server echo for user 138****0000' })

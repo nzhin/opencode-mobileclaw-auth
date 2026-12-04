@@ -144,8 +144,14 @@ test('quota 401 keeps sign-in; genuine 401 refreshes once and saves account', as
     if (url.endsWith('/auth/refresh')) return ok({ accessToken: 'renewed', refreshToken: 'rotated' })
     calls++; return calls === 1 ? new Response('invalid token', { status: 401 }) : ok({ choices: [] })
   }
-  assert.equal((await loader.fetch(`${BASE}/chat/completions`, { method: 'POST', body: '{}' })).status, 200)
+  const renewed = await loader.fetch(`${BASE}/chat/completions`, { method: 'POST', body: '{}' })
+  assert.equal(renewed.status, 200)
+  assert.equal(renewed.headers.get('X-Magpie-Sign-In'), 'renewed')
   assert.equal(calls, 2); assert.equal(saved.access, 'renewed')
+  // a later request that renews nothing must not claim it renewed
+  const next = await loader.fetch(`${BASE}/chat/completions`, { method: 'POST', body: '{}' })
+  assert.equal(next.status, 200)
+  assert.equal(next.headers.get('X-Magpie-Sign-In'), null)
 })
 
 test('loader restores model pkg-types that Magpie did not forward', async () => {
